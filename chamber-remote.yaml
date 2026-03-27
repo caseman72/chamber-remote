@@ -1,5 +1,5 @@
 substitutions:
-  pulse_duration: "500ms"
+  pulse_duration: "503ms"  # Match pi-three garage-controller
 
   # Secrets - override via upload.sh
   wifi_ssid: "PLACEHOLDER"
@@ -92,82 +92,13 @@ output:
     pin: 23
     id: led_output
 
-# Relay - internal, pulsed by cover actions and move button
+# Relay - internal, pulsed by move button
 switch:
   - platform: gpio
     pin: 16
     id: relay_door
     internal: true
     restore_mode: ALWAYS_OFF
-
-# Door position sensors
-binary_sensor:
-  - platform: gpio
-    pin:
-      number: 32
-      mode: INPUT_PULLUP
-      inverted: true
-    name: "Door Closed"
-    id: door_closed
-    device_class: garage_door
-    filters:
-      - delayed_on: 100ms
-      - delayed_off: 100ms
-
-  - platform: gpio
-    pin:
-      number: 25
-      mode: INPUT_PULLUP
-      inverted: true
-    name: "Door Open"
-    id: door_open
-    device_class: garage_door
-    filters:
-      - delayed_on: 100ms
-      - delayed_off: 100ms
-
-  # Physical move button (DI3) - press to toggle door
-  - platform: gpio
-    pin:
-      number: 27
-      mode: INPUT_PULLUP
-      inverted: true
-    name: "Move Button"
-    id: move_button
-    internal: true
-    filters:
-      - delayed_on: 200ms
-    on_press:
-      - script.execute: pulse_door
-
-# Garage door cover entity
-cover:
-  - platform: template
-    name: "Garage Door"
-    id: garage_door
-    device_class: garage
-    lambda: |-
-      if (id(door_closed).state && id(door_open).state) {
-        // Both sensors on - error/impossible state
-        return {};
-      }
-      if (id(door_closed).state) {
-        return COVER_CLOSED;
-      }
-      if (id(door_open).state) {
-        return COVER_OPEN;
-      }
-      // Neither sensor - door is moving
-      return {};
-    open_action:
-      - script.execute: pulse_door
-    close_action:
-      - script.execute: pulse_door
-    stop_action:
-      - script.execute: pulse_door
-    optimistic: false
-    assumed_state: false
-    has_position: false
 
 script:
   - id: pulse_door
@@ -180,7 +111,16 @@ script:
       - switch.turn_off: relay_door
       - output.turn_off: led_output
 
+# MQTT buttons for Home Assistant
 button:
+  - platform: template
+    name: "Move Door"
+    id: btn_move
+    icon: "mdi:garage"
+    on_press:
+      - logger.log: "Move Door pressed"
+      - script.execute: pulse_door
+
   - platform: template
     name: "Restart"
     id: btn_restart
